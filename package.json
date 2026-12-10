@@ -1,0 +1,11 @@
+{
+  "name": "dashboard-processos",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Painel Kanban de acompanhamento de Termos de Fomento (Prefeitura de São Carlos)",
+  "scripts": {
+    "dev": "vercel dev",
+    "start": "npx --yes serve public"
+  },
+  "engines": { "node": ">=18" }
+}
