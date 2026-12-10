@@ -241,11 +241,13 @@
     const el = $('#avisoBackup');
     const ult = Store.config.ultimoBackup;
     const dias = ult ? D.diff(ult.slice(0, 10), D.hoje()) : null;
-    if (Store.termos.length && (dias === null || dias > 30)) {
+    if (!Planilha.conectado() && Store.termos.length && (dias === null || dias > 30)) {
       el.innerHTML = `Os dados ficam salvos só neste navegador. ${ult ? `Último backup há ${dias} dias.` : 'Você ainda não fez backup.'}
-        <button class="btn btn-peq" id="btnBackupRapido">Baixar backup agora</button>`;
+        <button class="btn btn-peq" id="btnBackupRapido">Baixar backup agora</button>
+        <button class="btn btn-peq" id="btnConectarRapido">Conectar à planilha Google</button>`;
       el.hidden = false;
       $('#btnBackupRapido').onclick = baixarBackup;
+      $('#btnConectarRapido').onclick = abrirConexao;
     } else el.hidden = true;
   }
 
@@ -586,44 +588,45 @@
         ${num('Prazos curtos: amarelo a partir de (dias)', 'curtoAmarelo', 'prestação parcial, repasses, relatórios')}
         ${num('Prazos curtos: vermelho a partir de (dias)', 'curtoVermelho')}
       </div>
-      <h3>Avisos por e-mail</h3>
-      <p class="ajuda">Funciona com um Google Apps Script na sua conta Google (gratuito). Veja o passo a passo no arquivo <code>apps-script/LEIA-ME.md</code> do repositório.</p>
-      <div class="grade">
-        <label class="campo largo"><span>URL do Apps Script (Web App)</span><input name="emailUrl" value="${esc(c.emailUrl)}" placeholder="https://script.google.com/macros/s/…/exec"></label>
-        <label class="campo largo"><span>Token secreto (o mesmo do script)</span>
-          <div class="linha"><input name="emailToken" value="${esc(c.emailToken)}"><button type="button" class="btn" id="btnGerarToken">Gerar</button></div></label>
-        <label class="check largo"><input type="checkbox" name="emailAuto" ${c.emailAuto ? 'checked' : ''}> Sincronizar automaticamente ao salvar alterações</label>
-      </div>
-      <div class="linha">
-        <button type="button" class="btn" id="btnSincronizar">Sincronizar agora</button>
-        <button type="button" class="btn" id="btnTesteEmail">Enviar e-mail de teste</button>
-      </div>
-      <p class="ajuda">${c.ultimoEnvio ? `Última sincronização: ${new Date(c.ultimoEnvio).toLocaleString('pt-BR')}` : 'Ainda não sincronizado.'}</p>
+      <h3>Planilha Google</h3>
+      ${Planilha.conectado() ? `
+        <p class="ajuda">Conectado. ${esc(textoStatus().titulo)}</p>
+        <div class="linha">
+          ${Planilha.conexao.planilhaUrl ? `<a class="btn" href="${esc(Planilha.conexao.planilhaUrl)}" target="_blank" rel="noopener">Abrir planilha ↗</a>` : ''}
+          <button type="button" class="btn" id="btnRecarregar">Recarregar da planilha</button>
+          <button type="button" class="btn" id="btnTesteEmail">Enviar e-mail de teste</button>
+          <button type="button" class="btn" id="btnAlterarConexao">Alterar conexão…</button>
+          <button type="button" class="btn btn-perigo" id="btnDesconectar">Desconectar</button>
+        </div>
+        <p class="ajuda">Os avisos por e-mail são enviados pela própria planilha, uma vez por dia (veja <code>apps-script/LEIA-ME.md</code>).</p>` : `
+        <p class="ajuda">Não conectado: os dados estão só neste navegador.</p>
+        <button type="button" class="btn btn-primario" id="btnAlterarConexao">Conectar à planilha…</button>`}
       <h3>Backup dos dados</h3>
-      <p class="ajuda">Os dados ficam no armazenamento deste navegador. Baixe um backup regularmente.
+      <p class="ajuda">${Planilha.conectado() ? 'Os dados estão na planilha; o backup em arquivo é uma cópia extra.' : 'Os dados ficam no armazenamento deste navegador. Baixe um backup regularmente.'}
         ${c.ultimoBackup ? `Último: ${new Date(c.ultimoBackup).toLocaleString('pt-BR')}.` : ''}</p>
       <div class="linha">
         <button type="button" class="btn" id="btnExportar">Baixar backup (.json)</button>
         <button type="button" class="btn" id="btnImportar">Restaurar backup…</button>
       </div>`;
 
-    $('#btnGerarToken').onclick = () => {
-      const a = new Uint8Array(18); crypto.getRandomValues(a);
-      $('[name=emailToken]').value = btoa(String.fromCharCode(...a)).replace(/[+/=]/g, '');
-    };
-    const salvarCamposEmail = () => Store.marcarConfig({
-      emailUrl: $('[name=emailUrl]').value.trim(), emailToken: $('[name=emailToken]').value.trim(),
-    });
-    $('#btnSincronizar').onclick = async () => {
-      salvarCamposEmail();
-      try { await Email.enviar('sincronizar'); toast('Prazos enviados ao Apps Script.'); }
-      catch (e) { toast(e.message); }
-    };
-    $('#btnTesteEmail').onclick = async () => {
-      salvarCamposEmail();
-      try { await Email.enviar('teste'); toast('Pedido enviado. Confira sua caixa de entrada em instantes.'); }
-      catch (e) { toast(e.message); }
-    };
+    $('#btnAlterarConexao').onclick = () => { $('#modalConfig').close(); abrirConexao(); };
+    if (Planilha.conectado()) {
+      $('#btnRecarregar').onclick = async () => {
+        if (Planilha.temPendencias() && !confirm('Há alterações ainda não salvas. Descartá-las e recarregar?')) return;
+        $('#modalConfig').close();
+        await recarregarDaPlanilha();
+      };
+      $('#btnTesteEmail').onclick = async () => {
+        try { await Planilha.teste(); toast('E-mail de teste enviado. Confira sua caixa de entrada.'); }
+        catch (e) { toast(e.message); }
+      };
+      $('#btnDesconectar').onclick = () => {
+        if (!confirm('Desconectar este navegador da planilha? Os dados da planilha não serão apagados.')) return;
+        Planilha.desconectar();
+        $('#modalConfig').close();
+        render();
+      };
+    }
     $('#btnExportar').onclick = baixarBackup;
     $('#btnImportar').onclick = () => $('#arquivoImport').click();
     $('#modalConfig').showModal();
@@ -633,7 +636,7 @@
     const f = $('#formConfig');
     const c = {};
     $$('[name]', f).forEach(el => {
-      c[el.name] = el.type === 'checkbox' ? el.checked : el.type === 'number' ? Math.max(0, Number(el.value) || 0) : el.value.trim();
+      if (el.type === 'number') c[el.name] = Math.max(0, Number(el.value) || 0);
     });
     c.diaPrestacaoParcial = Math.min(31, Math.max(1, c.diaPrestacaoParcial));
     Store.salvarConfig(c);
@@ -652,10 +655,124 @@
     renderAvisoBackup();
   }
 
+  /* ---------- Planilha: status e conexão ---------- */
+  function textoStatus() {
+    const e = Planilha.estado;
+    const hora = Planilha.ultimoSalvo ? Planilha.ultimoSalvo.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
+    if (!Planilha.conectado()) return { cls: 'st-local', txt: 'Só neste navegador · conectar planilha', titulo: 'Clique para conectar à planilha Google' };
+    if (e === 'carregando') return { cls: 'st-andamento', txt: 'Carregando da planilha…', titulo: '' };
+    if (e === 'pendente' || e === 'salvando') return { cls: 'st-andamento', txt: 'Salvando…', titulo: '' };
+    if (e === 'erro') return { cls: 'st-erro', txt: 'Erro ao salvar · tentar de novo', titulo: Planilha.mensagem };
+    return { cls: 'st-ok', txt: 'Salvo na planilha', titulo: hora ? `Última sincronização às ${hora}` : '' };
+  }
+
+  function renderStatus() {
+    const st = textoStatus();
+    const el = $('#statusPlanilha');
+    el.className = 'status-planilha ' + st.cls;
+    el.textContent = st.txt;
+    el.title = st.titulo;
+  }
+
+  async function recarregarDaPlanilha() {
+    try {
+      const dados = await Planilha.carregar();
+      Store.substituir(dados);
+      Planilha.atualizarPrazos();
+      return true;
+    } catch (e) {
+      if (e.senha) abrirConexao(e.message);
+      else toast(e.message);
+      return false;
+    }
+  }
+
+  function abrirConexao(erro) {
+    const c = Planilha.conexao;
+    $('#conexaoCorpo').innerHTML = `
+      <p class="ajuda">Os dados ficam numa planilha do seu Google Drive, gravada por um Apps Script.
+        Siga o passo a passo em <code>apps-script/LEIA-ME.md</code> para obter a URL e definir a senha.</p>
+      ${typeof erro === 'string' ? `<p class="erro-msg">${esc(erro)}</p>` : ''}
+      <label class="campo"><span>URL do Apps Script (termina em /exec)</span>
+        <input name="url" value="${esc(c.url)}" placeholder="https://script.google.com/macros/s/…/exec" required></label>
+      <label class="campo"><span>Senha de acesso (a mesma definida no script)</span>
+        <input name="senha" type="password" value="${esc(c.token)}" autocomplete="current-password" required></label>`;
+    $('#modalConexao').showModal();
+    $('[name=' + (c.url ? 'senha' : 'url') + ']', $('#conexaoCorpo')).focus();
+  }
+
+  async function conectar() {
+    const url = $('#conexaoCorpo [name=url]').value.trim();
+    const senha = $('#conexaoCorpo [name=senha]').value.trim();
+    if (!/^(https:\/\/|http:\/\/localhost)/.test(url)) return toast('Informe a URL do Apps Script (https://script.google.com/…/exec).');
+    if (!senha) return toast('Informe a senha.');
+    const btn = $('#btnConectar');
+    btn.disabled = true; btn.textContent = 'Conectando…';
+    const locais = Store.termos.length;
+    Planilha.configurar(url, senha);
+    try {
+      const dados = await Planilha.carregar();
+      $('#modalConexao').close();
+      if (!dados.termos.length && locais) {
+        if (confirm(`A planilha está vazia. Enviar para ela os ${locais} termo(s) deste navegador?`)) {
+          await Planilha.salvarAgora(true);
+          toast('Dados enviados para a planilha.');
+        } else {
+          Planilha.desconectar();
+          toast('Conexão cancelada. Os dados deste navegador foram mantidos.');
+        }
+        return;
+      } else if (dados.termos.length && locais &&
+        !confirm(`A planilha já tem ${dados.termos.length} termo(s). Eles vão substituir os dados deste navegador. Continuar?`)) {
+        Planilha.desconectar();
+        return;
+      }
+      Store.substituir(dados);
+      Planilha.atualizarPrazos();
+      toast('Conectado à planilha.');
+    } catch (e) {
+      Planilha.desconectar();
+      $('#conexaoCorpo .erro-msg')?.remove();
+      $('#conexaoCorpo').insertAdjacentHTML('afterbegin', `<p class="erro-msg">${esc(e.message)}</p>`);
+    } finally {
+      btn.disabled = false; btn.textContent = 'Conectar';
+    }
+  }
+
+  /* Na Vercel, /api/config informa a URL do script definida nas variáveis de ambiente. */
+  async function urlPadrao() {
+    if (location.protocol === 'file:') return '';
+    try {
+      const r = await fetch('/api/config', { cache: 'no-store' });
+      if (!r.ok) return '';
+      return (await r.json()).appsScriptUrl || '';
+    } catch (e) { return ''; }
+  }
+
   /* ---------- inicialização ---------- */
   function init() {
     Store.carregar();
-    Store.aoMudar(() => { render(); Email.agendar(); });
+    Store.aoMudar(origem => { render(); if (origem === 'usuario') Planilha.agendarSalvar(); });
+    Planilha.aoMudar(estado => {
+      if (estado === 'conflito') {
+        const recarregar = confirm('A planilha foi alterada em outro lugar (outro computador ou edição direta na planilha).\n\n' +
+          'OK: carregar a versão da planilha (sua última alteração será descartada).\n' +
+          'Cancelar: sobrescrever a planilha com os dados deste navegador.');
+        if (recarregar) recarregarDaPlanilha(); else Planilha.salvarAgora(true);
+        return;
+      }
+      renderStatus();
+      renderAvisoBackup();
+    });
+    $('#statusPlanilha').onclick = () => {
+      if (!Planilha.conectado()) abrirConexao();
+      else if (Planilha.estado === 'erro') Planilha.salvarAgora();
+      else abrirConfig();
+    };
+    $('#formConexao').onsubmit = e => { e.preventDefault(); conectar(); };
+    window.addEventListener('beforeunload', e => {
+      if (Planilha.temPendencias()) { e.preventDefault(); e.returnValue = ''; }
+    });
 
     $$('.aba').forEach(b => b.onclick = () => trocarView(b.dataset.view));
     $('#btnNovo').onclick = () => abrirTermo(null);
@@ -695,9 +812,17 @@
     };
 
     render();
-    // envia a lista atualizada uma vez por dia ao abrir o app
-    const ult = Store.config.ultimoEnvio;
-    if (Store.config.emailUrl && (!ult || ult.slice(0, 10) !== D.iso(D.hoje()))) Email.agendar();
+    renderStatus();
+    if (Planilha.conectado()) {
+      recarregarDaPlanilha();
+    } else {
+      urlPadrao().then(url => {
+        if (url && !Planilha.conexao.url) {
+          Planilha.configurar(url, '');
+          abrirConexao();
+        }
+      });
+    }
   }
 
   init();

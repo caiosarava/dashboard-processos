@@ -18,6 +18,7 @@
       <button class="aba" data-view="prazos">Prazos</button>
     </nav>
     <div class="topo-acoes">
+      <button class="status-planilha st-local" id="statusPlanilha" type="button"></button>
       <button class="btn btn-primario" id="btnNovo">+ Novo termo</button>
       <button class="btn btn-icone" id="btnConfig" title="Configurações e backup" aria-label="Configurações">⚙</button>
     </div>
@@ -89,13 +90,29 @@
     </form>
   </dialog>
 
+  <!-- Modal de conexão com a planilha -->
+  <dialog id="modalConexao" class="modal modal-estreito">
+    <form method="dialog" id="formConexao">
+      <header class="modal-topo">
+        <h2>Conectar à planilha Google</h2>
+        <button type="button" class="btn btn-icone" data-fechar aria-label="Fechar">✕</button>
+      </header>
+      <div class="modal-corpo" id="conexaoCorpo"></div>
+      <footer class="modal-rodape">
+        <span class="espaco"></span>
+        <button type="button" class="btn" data-fechar>Usar só neste navegador</button>
+        <button type="submit" class="btn btn-primario" id="btnConectar">Conectar</button>
+      </footer>
+    </form>
+  </dialog>
+
   <div id="toast" class="toast" hidden></div>
   <input type="file" id="arquivoImport" accept="application/json,.json" hidden>
 
   <script src="js/datas.js"></script>
   <script src="js/store.js"></script>
   <script src="js/prazos.js"></script>
-  <script src="js/email.js"></script>
+  <script src="js/planilha.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

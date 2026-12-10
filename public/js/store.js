@@ -24,12 +24,11 @@ const CONFIG_PADRAO = {
   diasAntesAditivo: 30,     // Lei 13.019/2014, art. 55: pedido com no mínimo 30 dias de antecedência
   diasPrestacaoFinal: 90,   // Lei 13.019/2014, art. 69: até 90 dias após o término da vigência
   diaPrestacaoParcial: 10,  // dia do mês seguinte em que vence a prestação parcial
-  emailUrl: '',
-  emailToken: '',
-  emailAuto: true,
-  ultimoBackup: null,
-  ultimoEnvio: null,
+  ultimoBackup: null,       // só deste navegador (não vai para a planilha)
 };
+/* Configurações compartilhadas pela planilha. */
+const CHAVES_REGRAS = ['longoAmarelo', 'longoVermelho', 'curtoAmarelo', 'curtoVermelho',
+  'diasAntesAditivo', 'diasPrestacaoFinal', 'diaPrestacaoParcial'];
 
 const Store = (() => {
   const CHAVE = 'dashboard-processos:v1';
@@ -68,9 +67,11 @@ const Store = (() => {
     }
   }
 
-  function salvar() {
+  /* origem: 'usuario' (alteração feita no painel, deve ir para a planilha)
+             ou 'planilha' (dados que acabaram de chegar da planilha). */
+  function salvar(origem = 'usuario') {
     localStorage.setItem(CHAVE, JSON.stringify(state));
-    ouvintes.forEach(fn => fn(state));
+    ouvintes.forEach(fn => fn(origem));
   }
 
   return {
@@ -80,6 +81,24 @@ const Store = (() => {
     get termos() { return state.termos; },
     get config() { return state.config; },
     aoMudar(fn) { ouvintes.push(fn); },
+    regras() {
+      const r = {};
+      CHAVES_REGRAS.forEach(k => { r[k] = state.config[k]; });
+      return r;
+    },
+    /* Substitui os dados locais pelos que vieram da planilha. */
+    substituir(dados) {
+      const regras = {};
+      CHAVES_REGRAS.forEach(k => {
+        const v = dados.config && dados.config[k];
+        if (typeof v === 'number' && !Number.isNaN(v)) regras[k] = v;
+      });
+      state = {
+        termos: (dados.termos || []).map(normalizarTermo),
+        config: { ...state.config, ...regras },
+      };
+      salvar('planilha');
+    },
     termo(id) { return state.termos.find(t => t.id === id); },
     salvarTermo(t) {
       t.atualizadoEm = new Date().toISOString();
@@ -105,16 +124,17 @@ const Store = (() => {
       localStorage.setItem(CHAVE, JSON.stringify(state));
     },
     exportar() {
-      return JSON.stringify({ app: 'dashboard-processos', versao: 1, exportadoEm: new Date().toISOString(), ...state }, null, 2);
+      return JSON.stringify({ app: 'dashboard-processos', versao: 1, exportadoEm: new Date().toISOString(),
+        termos: state.termos, config: this.regras() }, null, 2);
     },
     importar(texto) {
       const dados = JSON.parse(texto);
       if (!Array.isArray(dados.termos)) throw new Error('Arquivo não contém a lista de termos.');
-      const configAtual = state.config;
+      const regras = {};
+      CHAVES_REGRAS.forEach(k => { if (dados.config && dados.config[k] !== undefined) regras[k] = dados.config[k]; });
       state = {
         termos: dados.termos.map(normalizarTermo),
-        // mantém a configuração de e-mail deste navegador
-        config: { ...CONFIG_PADRAO, ...(dados.config || {}), emailUrl: configAtual.emailUrl, emailToken: configAtual.emailToken },
+        config: { ...state.config, ...regras },
       };
       salvar();
     },

@@ -4,64 +4,80 @@ Painel visual para acompanhar a execução de parcerias (Termos de Fomento, Term
 Colaboração e Acordos de Cooperação) entre a Prefeitura de São Carlos e entidades (OSCs),
 com foco em **não perder prazos**.
 
-É feito em HTML, CSS e JavaScript puro: não precisa de instalação nem de build.
+- **Front-end:** HTML, CSS e JavaScript puro, sem build. Hospedado na **Vercel**.
+- **Dados:** numa **planilha do Google Drive**, gravada por um Google Apps Script que também
+  envia os avisos por e-mail.
 
 ## Funcionalidades
 
 - **Quadro Kanban** com 6 etapas (Celebração → Em execução → Aditamento em análise →
   Prestação de contas → Análise da prestação → Concluído). Os cartões mudam de etapa
   arrastando e soltando.
-- **Cartões coloridos por urgência:** vermelho (atrasado ou urgente), amarelo (atenção),
-  verde (em dia). Cada cartão mostra o andamento da vigência, o percentual repassado e o
-  próximo prazo.
-- **Prazos calculados automaticamente** para cada termo:
-  - fim da vigência (considerando aditivos de prazo);
-  - limite para solicitar aditivo (padrão: 30 dias antes, Lei 13.019/2014, art. 55);
+- **Cartões coloridos por urgência:** vermelho, amarelo ou verde. Cada cartão mostra o
+  andamento da vigência, o percentual repassado e o próximo prazo.
+- **Prazos calculados automaticamente:**
+  - fim da vigência;
+  - limite para solicitar aditivo (Lei 13.019/2014, art. 55);
   - prestações de contas parciais mensais;
-  - prestação de contas final (padrão: 90 dias após o término, art. 69);
-  - repasses (cronograma de parcelas);
+  - prestação de contas final (art. 69);
+  - repasses;
   - relatórios de monitoramento e avaliação.
-- **Calendário** mensal com todos os prazos, com cores por tipo.
-- **Lista de prazos** agrupada em atrasados, próximos 30 dias, 31 a 90 dias e mais adiante,
-  com o botão "Marcar como feito".
-- **Aditamentos** com tipo, nova data de término e acréscimo de valor. A vigência e os
-  prazos se recalculam sozinhos.
-- **Alterações no plano de trabalho** com situação (solicitada, em análise, aprovada,
-  indeferida).
-- **Financeiro:** valor global (original + aditivos), cronograma de repasses, valor
-  repassado, valor a repassar e valor executado.
-- **Avisos por e-mail** diários via Google Apps Script. Veja [`apps-script/LEIA-ME.md`](apps-script/LEIA-ME.md).
-- **Backup:** exportação e importação em JSON, com lembrete quando o último backup tiver
-  mais de 30 dias.
+- **Calendário** mensal e **lista de prazos** agrupada por urgência.
+- **Aditamentos** que recalculam a vigência e os prazos do termo, e registro de
+  **alterações no plano de trabalho**.
+- **Financeiro:** valor global, cronograma de repasses, repassado, a repassar e executado.
+- **Salvamento automático na planilha Google**, com acesso de vários computadores e
+  detecção de edições simultâneas.
+- **Avisos diários por e-mail.**
+- **Backup em JSON.** Sem planilha conectada, o painel funciona só no navegador.
 
-## Como usar
+## Implantação
 
-**No computador:** baixe o repositório e abra o `index.html` no navegador.
+### 1. Planilha e Apps Script
 
-**Pelo GitHub Pages (recomendado):** no repositório, vá em *Settings → Pages → Branch:
-main / (root) → Save*. O painel fica disponível em
-`https://<seu-usuario>.github.io/dashboard-processos/`.
+Siga o passo a passo em [`apps-script/LEIA-ME.md`](apps-script/LEIA-ME.md). Ao final você
+terá a **URL do Apps Script** (termina em `/exec`) e a **senha** definida no script.
 
-> Os dados ficam salvos **no navegador** (localStorage) do computador em que você usa o
-> painel. Eles não vão para o GitHub. Faça backups periódicos em ⚙ Configurações.
+### 2. Vercel
+
+1. Em <https://vercel.com/new>, importe este repositório do GitHub.
+2. Framework Preset: **Other**. Não é preciso mudar nada: o `vercel.json` já define a
+   pasta `public/` como saída e dispensa a etapa de build.
+3. Opcional, mas recomendado: em *Environment Variables*, crie
+   `APPS_SCRIPT_URL` com a URL do Apps Script. Assim cada navegador só precisa digitar a senha.
+4. Clique em **Deploy**.
+
+Cada push no branch `main` gera uma nova implantação automaticamente.
+
+### Rodar localmente
+
+```bash
+npx serve public
+```
+
+Também dá para abrir `public/index.html` direto no navegador.
 
 ## Estrutura
 
 ```
-index.html            página principal
-css/style.css         estilos
-js/datas.js           utilitários de data e moeda
-js/store.js           armazenamento, configurações e dados de exemplo
-js/prazos.js          regras de cálculo dos prazos
-js/email.js           sincronização com o Apps Script
-js/app.js             interface (quadro, calendário, prazos, formulários)
-apps-script/Code.gs   script do Google que envia os e-mails
+public/                 site estático publicado pela Vercel
+  index.html
+  css/style.css
+  js/datas.js           utilitários de data e moeda
+  js/store.js           estado, configurações e dados de exemplo (cache no navegador)
+  js/prazos.js          regras de cálculo dos prazos
+  js/planilha.js        conexão com a planilha (Apps Script)
+  js/app.js             interface: quadro, calendário, prazos, formulários
+api/config.js           função da Vercel que informa a URL do Apps Script (APPS_SCRIPT_URL)
+apps-script/Code.gs     servidor na planilha Google: dados e e-mails
+vercel.json             configuração da Vercel
 ```
 
-## Ajustes
+## Segurança
 
-Em ⚙ **Configurações** é possível alterar:
-- quantos dias antes do término vence o pedido de aditivo;
-- quantos dias depois do término vence a prestação final;
-- o dia do mês em que vence a prestação parcial;
-- as faixas de dias que definem as cores amarela e vermelha.
+- A URL do Apps Script fica acessível na internet, mas o script **recusa qualquer pedido
+  sem a senha correta**.
+- A senha fica salva no navegador em que você a digitou. Use "Desconectar" em
+  ⚙ Configurações num computador compartilhado.
+- A planilha continua privada no seu Drive. Só o script, rodando com a sua conta, lê e
+  grava nela.
