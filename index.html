@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Painel de Termos de Fomento – São Carlos</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topo">
+    <div class="topo-titulo">
+      <h1>Termos de Fomento</h1>
+      <span class="subtitulo">Acompanhamento de parcerias · Prefeitura de São Carlos</span>
+    </div>
+    <nav class="abas" role="tablist">
+      <button class="aba ativa" data-view="quadro">Quadro</button>
+      <button class="aba" data-view="calendario">Calendário</button>
+      <button class="aba" data-view="prazos">Prazos</button>
+    </nav>
+    <div class="topo-acoes">
+      <button class="btn btn-primario" id="btnNovo">+ Novo termo</button>
+      <button class="btn btn-icone" id="btnConfig" title="Configurações e backup" aria-label="Configurações">⚙</button>
+    </div>
+  </header>
+
+  <div id="avisoBackup" class="aviso-backup" hidden></div>
+
+  <section class="resumo" id="resumo"></section>
+
+  <section class="filtros">
+    <input type="search" id="busca" placeholder="Buscar por título, termo, processo ou entidade…">
+    <select id="filtroEntidade"><option value="">Todas as entidades</option></select>
+    <select id="filtroFonte"><option value="">Todas as fontes</option></select>
+  </section>
+
+  <main>
+    <section id="view-quadro" class="view"><div class="kanban" id="kanban"></div></section>
+    <section id="view-calendario" class="view" hidden>
+      <div class="cal-topo">
+        <button class="btn" id="calAnt" aria-label="Mês anterior">‹</button>
+        <h2 id="calTitulo"></h2>
+        <button class="btn" id="calProx" aria-label="Próximo mês">›</button>
+        <button class="btn" id="calHoje">Hoje</button>
+        <div class="legenda" id="legenda"></div>
+      </div>
+      <div class="calendario" id="calendario"></div>
+    </section>
+    <section id="view-prazos" class="view" hidden><div id="listaPrazos"></div></section>
+  </main>
+
+  <!-- Modal do termo -->
+  <dialog id="modalTermo" class="modal">
+    <form method="dialog" id="formTermo" novalidate>
+      <header class="modal-topo">
+        <h2 id="modalTitulo">Termo</h2>
+        <button type="button" class="btn btn-icone" data-fechar aria-label="Fechar">✕</button>
+      </header>
+      <nav class="modal-abas" id="modalAbas">
+        <button type="button" class="ativa" data-tab="gerais">Dados gerais</button>
+        <button type="button" data-tab="financeiro">Financeiro e repasses</button>
+        <button type="button" data-tab="aditamentos">Aditamentos</button>
+        <button type="button" data-tab="plano">Plano de trabalho</button>
+        <button type="button" data-tab="contas">Prestação de contas</button>
+        <button type="button" data-tab="relatorios">Monitoramento</button>
+      </nav>
+      <div class="modal-corpo" id="modalCorpo"></div>
+      <footer class="modal-rodape">
+        <button type="button" class="btn btn-perigo" id="btnExcluir">Excluir termo</button>
+        <span class="espaco"></span>
+        <button type="button" class="btn" data-fechar>Cancelar</button>
+        <button type="submit" class="btn btn-primario">Salvar</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- Modal de configurações -->
+  <dialog id="modalConfig" class="modal modal-estreito">
+    <form method="dialog" id="formConfig">
+      <header class="modal-topo">
+        <h2>Configurações</h2>
+        <button type="button" class="btn btn-icone" data-fechar aria-label="Fechar">✕</button>
+      </header>
+      <div class="modal-corpo" id="configCorpo"></div>
+      <footer class="modal-rodape">
+        <span class="espaco"></span>
+        <button type="button" class="btn" data-fechar>Cancelar</button>
+        <button type="submit" class="btn btn-primario">Salvar</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" hidden></div>
+  <input type="file" id="arquivoImport" accept="application/json,.json" hidden>
+
+  <script src="js/datas.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/prazos.js"></script>
+  <script src="js/email.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
